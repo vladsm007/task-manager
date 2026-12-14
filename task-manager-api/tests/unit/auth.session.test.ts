@@ -56,19 +56,60 @@ describe("refresh sessions", () => {
       expiresAt: new Date(Date.now() + 60000),
       revokedAt: null
     });
-    mockedPrisma.refreshSession.update.mockResolvedValue({});
-    mockedPrisma.refreshSession.create.mockResolvedValue({});
-    mockedPrisma.$transaction.mockResolvedValue([{}, {}]);
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const create = jest.fn().mockResolvedValue({});
+    mockedPrisma.$transaction.mockImplementation((callback: (transaction: unknown) => unknown) =>
+      callback({ refreshSession: { updateMany, create } })
+    );
     const result = await refreshSession(token);
     expect(result.accessToken).toBeDefined();
     expect(result.refreshToken).toBeDefined();
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { jti, revokedAt: null }
+      })
+    );
+  });
+
+  it("revokes the family when another request already rotated the token", async () => {
+    const jti = "jti-raced";
+    const token = jwt.sign(
+      { sid: "session-raced", familyId: "family-raced", jti },
+      config.refreshSecret,
+      {
+        subject: "user-1",
+        expiresIn: "7d"
+      }
+    );
+    mockedPrisma.refreshSession.findUnique.mockResolvedValue({
+      id: "session-raced",
+      jti,
+      familyId: "family-raced",
+      userId: "user-1",
+      expiresAt: new Date(Date.now() + 60000),
+      revokedAt: null
+    });
+    const familyRevocation = jest.fn().mockResolvedValue({ count: 1 });
+    mockedPrisma.refreshSession.updateMany = familyRevocation;
+    mockedPrisma.$transaction.mockImplementation((callback: (transaction: unknown) => unknown) =>
+      callback({ refreshSession: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) } })
+    );
+
+    await expect(refreshSession(token)).rejects.toMatchObject({ code: "REFRESH_REUSE" });
+    expect(familyRevocation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { familyId: "family-raced", revokedAt: null }
+      })
+    );
   });
 
   it("revokes only the current session on logout", async () => {
     mockedPrisma.refreshSession.updateMany.mockResolvedValue({ count: 1 });
     await logoutCurrentSession("user-1", "session-1");
-    expect(mockedPrisma.refreshSession.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: "session-1", userId: "user-1", revokedAt: null }
-    }));
+    expect(mockedPrisma.refreshSession.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "session-1", userId: "user-1", revokedAt: null }
+      })
+    );
   });
 });

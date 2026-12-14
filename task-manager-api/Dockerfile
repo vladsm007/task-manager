@@ -19,4 +19,4 @@ COPY --from=builder --chown=app:app /app/prisma ./prisma
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD node -e "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["npm", "start"]
+CMD ["sh", "-c", "npx prisma migrate deploy && exec npm start"]

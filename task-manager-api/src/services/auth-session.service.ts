@@ -12,14 +12,26 @@ export async function refreshSession(refreshToken: string) {
   } catch {
     throw new ApiError(401, "UNAUTHORIZED", "Invalid or expired refresh token");
   }
-  if (!payload.sub || typeof payload.sid !== "string" || typeof payload.familyId !== "string" ||
-      typeof payload.jti !== "string") {
+  const userId: unknown = payload.sub;
+  const sessionId: unknown = payload.sid;
+  const familyId: unknown = payload.familyId;
+  const jti: unknown = payload.jti;
+  if (
+    typeof userId !== "string" ||
+    typeof sessionId !== "string" ||
+    typeof familyId !== "string" ||
+    typeof jti !== "string"
+  ) {
     throw new ApiError(401, "UNAUTHORIZED", "Invalid refresh token");
   }
 
-  const session = await prisma.refreshSession.findUnique({ where: { jti: payload.jti } });
-  if (!session || session.userId !== payload.sub || session.id !== payload.sid ||
-      session.familyId !== payload.familyId) {
+  const session = await prisma.refreshSession.findUnique({ where: { jti } });
+  if (
+    !session ||
+    session.userId !== userId ||
+    session.id !== sessionId ||
+    session.familyId !== familyId
+  ) {
     throw new ApiError(401, "UNAUTHORIZED", "Invalid refresh token");
   }
   if (session.revokedAt) {
@@ -35,23 +47,33 @@ export async function refreshSession(refreshToken: string) {
 
   const successorJti = randomUUID();
   const successorSid = randomUUID();
-  const [rotated] = await prisma.$transaction([
-    prisma.refreshSession.update({
-      where: { jti: payload.jti },
+  const rotated = await prisma.$transaction(async (transaction) => {
+    const result = await transaction.refreshSession.updateMany({
+      where: { jti, revokedAt: null },
       data: { revokedAt: new Date(), replacedByJti: successorJti }
-    }),
-    prisma.refreshSession.create({
+    });
+    if (result.count !== 1) {
+      return false;
+    }
+    await transaction.refreshSession.create({
       data: {
         id: successorSid,
         jti: successorJti,
-        familyId: payload.familyId,
-        userId: payload.sub,
+        familyId,
+        userId,
         expiresAt: session.expiresAt
       }
-    })
-  ]);
-  void rotated;
-  return issueTokens(payload.sub, successorSid, payload.familyId, successorJti);
+    });
+    return true;
+  });
+  if (!rotated) {
+    await prisma.refreshSession.updateMany({
+      where: { familyId, revokedAt: null },
+      data: { revokedAt: new Date() }
+    });
+    throw new ApiError(401, "REFRESH_REUSE", "Refresh token reuse detected");
+  }
+  return issueTokens(userId, successorSid, familyId, successorJti);
 }
 
 export async function logoutCurrentSession(userId: string, sid?: string) {

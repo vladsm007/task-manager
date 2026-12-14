@@ -1,7 +1,12 @@
 import { Router } from "express";
 import { authMiddleware } from "../middleware/auth";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate";
-import { createTaskSchema, updateTaskSchema, taskParamsSchema, taskQuerySchema } from "../validation/tasks";
+import {
+  createTaskSchema,
+  updateTaskSchema,
+  taskParamsSchema,
+  taskQuerySchema
+} from "../validation/tasks";
 import { createTask, deleteTask, getTask, listTasks, updateTask } from "../services/task.service";
 import { TaskStatus } from "@prisma/client";
 
@@ -32,12 +37,13 @@ tasksRouter.get("/:taskId", validateParams(taskParamsSchema), async (req, res, n
   }
 });
 
-tasksRouter.patch("/:taskId",
+tasksRouter.patch(
+  "/:taskId",
   validateParams(taskParamsSchema),
   validateBody(updateTaskSchema),
   async (req, res, next) => {
     try {
-    res.json(await updateTask(req.userId!, String(req.params.taskId), req.body));
+      res.json(await updateTask(req.userId!, String(req.params.taskId), req.body));
     } catch (error) {
       next(error);
     }

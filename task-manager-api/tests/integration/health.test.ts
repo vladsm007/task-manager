@@ -18,4 +18,19 @@ describe("health endpoint", () => {
       .set("Access-Control-Request-Method", "POST");
     expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:5173");
   });
+
+  it("returns a client error for malformed JSON", async () => {
+    const response = await request(app)
+      .post("/auth/login")
+      .set("Content-Type", "application/json")
+      .send("{");
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("INVALID_JSON");
+  });
+
+  it("returns a client error for a blocked CORS origin", async () => {
+    const response = await request(app).get("/health").set("Origin", "https://blocked.example");
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe("CORS_ORIGIN_DENIED");
+  });
 });

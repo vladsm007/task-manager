@@ -5,12 +5,21 @@ describe("error middleware", () => {
   it("formats API errors", () => {
     const json = jest.fn();
     const status = jest.fn(() => ({ json }));
-    errorMiddleware(new ApiError(404, "NOT_FOUND", "Missing"), {} as never, { status } as never, jest.fn());
+    errorMiddleware(
+      new ApiError(404, "NOT_FOUND", "Missing"),
+      {} as never,
+      { status } as never,
+      jest.fn()
+    );
     expect(status).toHaveBeenCalledWith(404);
   });
   it("formats Zod errors", () => {
     let zodError: ZodError | undefined;
-    try { z.string().parse(123); } catch (error) { zodError = error as ZodError; }
+    try {
+      z.string().parse(123);
+    } catch (error) {
+      zodError = error as ZodError;
+    }
     const json = jest.fn();
     const status = jest.fn(() => ({ json }));
     errorMiddleware(zodError, {} as never, { status } as never, jest.fn());

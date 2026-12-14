@@ -25,6 +25,8 @@ describe("validation middleware", () => {
   });
   it("passes Zod errors to Express", () => {
     const req = { body: {} } as any;
-    expect(() => validateBody(z.object({ name: z.string()}))(req, {} as never, jest.fn())).toThrow();
+    expect(() =>
+      validateBody(z.object({ name: z.string() }))(req, {} as never, jest.fn())
+    ).toThrow();
   });
 });

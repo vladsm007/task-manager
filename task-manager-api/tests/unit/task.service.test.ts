@@ -11,7 +11,13 @@ jest.mock("../../src/lib/prisma", () => ({
 }));
 
 import { prisma } from "../../src/lib/prisma";
-import { createTask, listTasks, getTask, updateTask, deleteTask } from "../../src/services/task.service";
+import {
+  createTask,
+  listTasks,
+  getTask,
+  updateTask,
+  deleteTask
+} from "../../src/services/task.service";
 
 const mockedPrisma = prisma as any;
 const task = {
@@ -54,7 +60,9 @@ describe("task service", () => {
 
   it("rejects cross-user updates", async () => {
     mockedPrisma.task.updateMany.mockResolvedValue({ count: 0 });
-    await expect(updateTask("user-2", task.id, { title: "Updated" })).rejects.toMatchObject({ status: 404 });
+    await expect(updateTask("user-2", task.id, { title: "Updated" })).rejects.toMatchObject({
+      status: 404
+    });
   });
 
   it("deletes an owned task", async () => {

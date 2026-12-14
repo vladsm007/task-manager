@@ -59,6 +59,8 @@ npm run prisma:migrate:dev
 npm run dev
 ```
 
+Preencha `JWT_ACCESS_SECRET` e `JWT_REFRESH_SECRET` no `.env` com valores aleatórios e independentes antes de iniciar. A API falha na inicialização se qualquer um dos secrets estiver ausente ou vazio; o comando de desenvolvimento carrega `.env` antes de importar a aplicação.
+
 A API ficará disponível em `http://localhost:3000`. A verificação de saúde é `GET /health`.
 
 As variáveis principais estão em [`.env.example`](/run/media/vtorres/Zion/Desenvolvimento/SDD/task-manager/task-manager-api/.env.example):
@@ -70,6 +72,8 @@ As variáveis principais estão em [`.env.example`](/run/media/vtorres/Zion/Dese
 | `JWT_REFRESH_SECRET` | Assinatura e validação dos refresh tokens |
 | `PORT` | Porta da API; padrão `3000` |
 | `WEB_ORIGIN` | Origem ou origens autorizadas pelo CORS |
+
+O login limita cada endereço IP a cinco tentativas a cada 15 minutos. Em produção, a API confia em um proxy reverso para obter o IP do cliente.
 
 ### 2. Frontend
 
@@ -149,6 +153,7 @@ O contrato detalhado está em [openapi.yaml](/run/media/vtorres/Zion/Desenvolvim
 
 ```bash
 cd task-manager-api
+npm run format:check
 npm run lint
 npm run test:coverage
 npm run build
@@ -163,7 +168,7 @@ npm test
 npm run build
 ```
 
-API e frontend possuem limiar mínimo de 80% de cobertura de linhas. Os testes cobrem autenticação, rotação de sessão, validação, isolamento entre usuários e fluxos principais da interface.
+API e frontend possuem limiar mínimo de 80% de cobertura de linhas. Os testes da API incluem integração com PostgreSQL; mantenha o banco local iniciado e configure `DATABASE_URL` no `.env` antes de executá-los. A cobertura inclui autenticação, rotação concorrente de sessão, validação, isolamento entre usuários e fluxos principais da interface.
 
 ## Docker
 
@@ -174,7 +179,7 @@ cd task-manager-api
 docker compose up -d --build
 ```
 
-O Compose expõe a API em `http://localhost:3000` e o PostgreSQL em `localhost:5432`. Banco, usuário e senha locais são definidos em `docker-compose.yml`; use credenciais próprias em ambientes externos.
+O Compose expõe a API em `http://localhost:3000` e o PostgreSQL em `localhost:5432`. A API aplica migrations pendentes antes de iniciar. Banco, usuário e senha locais são definidos em `docker-compose.yml`; use credenciais próprias em ambientes externos.
 
 Construir somente a imagem da API:
 
@@ -190,6 +195,7 @@ O workflow [`.github/workflows/ci.yml`](/run/media/vtorres/Zion/Desenvolvimento/
 
 - inicia PostgreSQL 16 e aplica as migrações da API
 - instala dependências separadamente para API e frontend usando os respectivos lockfiles
+- verifica a formatação com Prettier
 - gera o Prisma Client, compila e executa lint e testes com cobertura da API
 - executa lint, testes com cobertura e build do frontend
 - constrói a imagem Docker da API
@@ -200,7 +206,7 @@ A API está preparada para deploy Docker no Render por meio de [render.yaml](/ru
 
 ## Histórico e decisões relevantes
 
-O projeto foi desenvolvido a partir de uma especificação e de um plano de implementação registrados em [`specs/`](/run/media/vtorres/Zion/Desenvolvimento/SDD/task-manager/task-manager-api/specs). Durante o desenvolvimento foram consolidadas estas decisões:
+O projeto foi desenvolvido a partir de uma especificação e de um plano de implementação registrados em specs. Durante o desenvolvimento foram consolidadas estas decisões:
 
 - refresh tokens são persistidos no PostgreSQL para permitir rotação e revogação
 - reutilização de refresh token revoga toda a família da sessão

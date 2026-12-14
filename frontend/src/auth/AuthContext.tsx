@@ -6,7 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode
+  type ReactNode,
 } from "react";
 import type { ApiErrorPayload, TokenPair } from "../types";
 
@@ -27,7 +27,7 @@ class RequestError extends Error {
   constructor(
     message: string,
     public status: number,
-    public code?: string
+    public code?: string,
   ) {
     super(message);
   }
@@ -42,17 +42,21 @@ async function parseResponse<T>(response: Response): Promise<T> {
     throw new RequestError(
       body.error?.message ?? "Não foi possível concluir a solicitação.",
       response.status,
-      body.error?.code
+      body.error?.code,
     );
   }
   return body as T;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [email, setEmail] = useState<string | null>(() => sessionStorage.getItem(EMAIL_KEY));
+  const [email, setEmail] = useState<string | null>(() =>
+    sessionStorage.getItem(EMAIL_KEY),
+  );
   const [ready, setReady] = useState(false);
   const accessToken = useRef<string | null>(null);
-  const refreshToken = useRef<string | null>(sessionStorage.getItem(REFRESH_KEY));
+  const refreshToken = useRef<string | null>(
+    sessionStorage.getItem(REFRESH_KEY),
+  );
   const refreshPromise = useRef<Promise<void> | null>(null);
 
   const saveTokens = useCallback((tokens: TokenPair, userEmail?: string) => {
@@ -76,13 +80,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const renewSession = useCallback(() => {
     if (refreshPromise.current) return refreshPromise.current;
     const token = refreshToken.current;
-    if (!token) return Promise.reject(new Error("Sessão expirada. Entre novamente."));
+    if (!token)
+      return Promise.reject(new Error("Sessão expirada. Entre novamente."));
     refreshPromise.current = (async () => {
       try {
         const response = await fetch(`${API_URL}/auth/refresh`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refreshToken: token })
+          body: JSON.stringify({ refreshToken: token }),
         });
         const tokens = await parseResponse<TokenPair>(response);
         saveTokens(tokens);
@@ -99,9 +104,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     if (refreshToken.current) {
-      renewSession().catch(() => undefined).finally(() => {
-        if (active) setReady(true);
-      });
+      renewSession()
+        .catch(() => undefined)
+        .finally(() => {
+          if (active) setReady(true);
+        });
     } else {
       setReady(true);
     }
@@ -110,32 +117,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [renewSession]);
 
-  const signIn = useCallback(async (userEmail: string, password: string) => {
-    const response = await fetch(`${API_URL}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: userEmail, password })
-    });
-    const tokens = await parseResponse<TokenPair>(response);
-    saveTokens(tokens, userEmail);
-  }, [saveTokens]);
+  const signIn = useCallback(
+    async (userEmail: string, password: string) => {
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: userEmail, password }),
+      });
+      const tokens = await parseResponse<TokenPair>(response);
+      saveTokens(tokens, userEmail);
+    },
+    [saveTokens],
+  );
 
-  const signUp = useCallback(async (userEmail: string, password: string) => {
-    const response = await fetch(`${API_URL}/auth/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: userEmail, password })
-    });
-    await parseResponse(response);
-    await signIn(userEmail, password);
-  }, [signIn]);
+  const signUp = useCallback(
+    async (userEmail: string, password: string) => {
+      const response = await fetch(`${API_URL}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: userEmail, password }),
+      });
+      await parseResponse(response);
+      await signIn(userEmail, password);
+    },
+    [signIn],
+  );
 
   const signOut = useCallback(async () => {
     try {
       if (accessToken.current) {
         await fetch(`${API_URL}/auth/logout`, {
           method: "POST",
-          headers: { Authorization: `Bearer ${accessToken.current}` }
+          headers: { Authorization: `Bearer ${accessToken.current}` },
         });
       }
     } finally {
@@ -143,25 +156,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clearSession]);
 
-  const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
-    const send = () => fetch(`${API_URL}${path}`, {
-      ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(accessToken.current ? { Authorization: `Bearer ${accessToken.current}` } : {}),
-        ...init.headers
+  const request = useCallback(
+    async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
+      const send = () =>
+        fetch(`${API_URL}${path}`, {
+          ...init,
+          headers: {
+            "Content-Type": "application/json",
+            ...(accessToken.current
+              ? { Authorization: `Bearer ${accessToken.current}` }
+              : {}),
+            ...init.headers,
+          },
+        });
+      let response = await send();
+      if (response.status === 401 && refreshToken.current) {
+        await renewSession();
+        response = await send();
       }
-    });
-    let response = await send();
-    if (response.status === 401 && refreshToken.current) {
-      await renewSession();
-      response = await send();
-    }
-    return parseResponse<T>(response);
-  }, [renewSession]);
+      return parseResponse<T>(response);
+    },
+    [renewSession],
+  );
 
-  const value = useMemo(() => ({ email, ready, signIn, signUp, signOut, request }),
-    [email, ready, signIn, signUp, signOut, request]);
+  const value = useMemo(
+    () => ({ email, ready, signIn, signUp, signOut, request }),
+    [email, ready, signIn, signUp, signOut, request],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

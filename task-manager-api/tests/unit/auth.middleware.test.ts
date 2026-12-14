@@ -14,12 +14,14 @@ describe("auth middleware", () => {
   });
 
   it("rejects missing bearer header", () => {
-    expect(() => authMiddleware({ header: () => undefined } as any, {} as never, jest.fn()))
-      .toThrow();
+    expect(() =>
+      authMiddleware({ header: () => undefined } as any, {} as never, jest.fn())
+    ).toThrow();
   });
 
   it("rejects invalid token", () => {
-    expect(() => authMiddleware({ header: () => "Bearer invalid" } as any, {} as never, jest.fn()))
-      .toThrow();
+    expect(() =>
+      authMiddleware({ header: () => "Bearer invalid" } as any, {} as never, jest.fn())
+    ).toThrow();
   });
 });

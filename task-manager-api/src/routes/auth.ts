@@ -4,6 +4,7 @@ import { validateBody } from "../middleware/validate";
 import { loginSchema, refreshSchema, registerSchema } from "../validation/auth";
 import { login, register } from "../services/auth.service";
 import { logoutCurrentSession, refreshSession } from "../services/auth-session.service";
+import { loginRateLimit } from "../middleware/rate-limit";
 
 export const authRouter = Router();
 
@@ -15,7 +16,7 @@ authRouter.post("/register", validateBody(registerSchema), async (req, res, next
   }
 });
 
-authRouter.post("/login", validateBody(loginSchema), async (req, res, next) => {
+authRouter.post("/login", loginRateLimit, validateBody(loginSchema), async (req, res, next) => {
   try {
     res.json(await login(req.body.email, req.body.password));
   } catch (error) {
